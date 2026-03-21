@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { Animated, Text, View } from "react-native";
-import { chatStyles as ss } from "../styles/chat";
+import { chatStyles as ss } from "../../src/styles/chat";
 
 export function TypingDots() {
   const anims = [

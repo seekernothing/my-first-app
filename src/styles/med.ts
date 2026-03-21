@@ -1,5 +1,5 @@
 import { StyleSheet } from "react-native";
-import { C } from "../constants/colors";
+import { C } from "../../src/constants/colors";
 
 export const medStyles = StyleSheet.create({
   med: {

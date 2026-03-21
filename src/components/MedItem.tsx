@@ -1,6 +1,6 @@
 import React from "react";
 import { Text, View } from "react-native";
-import { medStyles as ss } from "../styles/med";
+import { medStyles as ss } from "../../src/styles/med";
 
 export function MedItem({
   name,

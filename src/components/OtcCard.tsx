@@ -1,7 +1,7 @@
 import React from "react";
 import { Linking, Text, TouchableOpacity, View } from "react-native";
-import { C } from "../constants/colors";
-import { otcStyles as ss } from "../styles/otc";
+import { C } from "../../src/constants/colors";
+import { otcStyles as ss } from "../../src/styles/otc";
 
 export function OtcCard({
   icon,

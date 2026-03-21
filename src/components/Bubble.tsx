@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { Animated, Text, View } from "react-native";
-import { Message } from "../types";
-import { chatStyles as ss } from "../styles/chat";
+import { Message } from "../../src/types";
+import { chatStyles as ss } from "../../src/styles/chat";
 
 export function Bubble({ msg }: { msg: Message }) {
   const fade = useRef(new Animated.Value(0)).current;

@@ -1,6 +1,6 @@
 import { StyleSheet } from "react-native";
-import { C } from "../constants/colors";
-import { SW } from "../utils/data";
+import { C } from "../../src/constants/colors";
+import { SW } from "../../src/utils/data";
 
 export const otcStyles = StyleSheet.create({
   otcPanel: {

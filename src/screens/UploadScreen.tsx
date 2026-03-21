@@ -7,8 +7,8 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { IslandStateType } from "../types";
-import { uploadStyles as ss } from "../styles/upload";
+import { IslandStateType } from "../../src/types";
+import { uploadStyles as ss } from "../../src/styles/upload";
 
 export function UploadScreen({
   onUpload,

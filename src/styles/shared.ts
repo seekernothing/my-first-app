@@ -1,5 +1,5 @@
 import { Platform, StyleSheet } from "react-native";
-import { C } from "../constants/colors";
+import { C } from "../../src/constants/colors";
 
 export const sharedStyles = StyleSheet.create({
   // Island

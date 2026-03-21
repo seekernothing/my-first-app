@@ -26,9 +26,9 @@ import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect, useState } from "react";
 import { View } from "react-native";
 
-import { IslandStateType } from "./types";
-import { UploadScreen } from "./screens/UploadScreen";
-import { AppScreen } from "./screens/AppScreen";
+import { IslandStateType } from "../src/types";
+import { UploadScreen } from "../src/screens/UploadScreen";
+import { AppScreen } from "../src/screens/AppScreen";
 
 SplashScreen.preventAutoHideAsync();
 

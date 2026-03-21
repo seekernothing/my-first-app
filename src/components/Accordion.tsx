@@ -1,6 +1,6 @@
 import React, { useRef, useState } from "react";
 import { Animated, StyleProp, Text, TouchableOpacity, View, ViewStyle } from "react-native";
-import { accordionStyles as ss } from "../styles/accordion";
+import { accordionStyles as ss } from "../../src/styles/accordion";
 
 export function Accordion({
   emoji,
@@ -73,4 +73,4 @@ export function Accordion({
 }
 
 // Re-export accordion styles for badge style references in parent components
-export { accordionStyles } from "../styles/accordion";
+export { accordionStyles } from "../../src/styles/accordion";

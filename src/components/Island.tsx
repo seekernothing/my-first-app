@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { Animated, Easing, Text, View } from "react-native";
-import { IslandStateType } from "../types";
-import { sharedStyles as ss } from "../styles/shared";
+import { IslandStateType } from "../../src/types";
+import { sharedStyles as ss } from "../../src/styles/shared";
 
 export function Island({ state }: { state: IslandStateType }) {
   const spin = useRef(new Animated.Value(0)).current;

@@ -11,21 +11,21 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { C } from "../constants/colors";
-import { Message } from "../types";
-import { now12 } from "../utils/time";
-import { CHIP_ANSWERS, SW } from "../utils/data";
+import { C } from "../../src/constants/colors";
+import { Message } from "../../src/types";
+import { now12 } from "../../src/utils/time";
+import { CHIP_ANSWERS, SW } from "../../src/utils/data";
 
-import { Bubble } from "../components/Bubble";
-import { TypingDots } from "../components/TypingDots";
-import { MedItem } from "../components/MedItem";
-import { Accordion, accordionStyles } from "../components/Accordion";
-import { OtcCard } from "../components/OtcCard";
+import { Bubble } from "../../src/components/Bubble";
+import { TypingDots } from "../../src/components/TypingDots";
+import { MedItem } from "../../src/components/MedItem";
+import { Accordion, accordionStyles } from "../../src/components/Accordion";
+import { OtcCard } from "../../src/components/OtcCard";
 
-import { chatStyles as cs } from "../styles/chat";
-import { navStyles as ns } from "../styles/nav";
-import { otcStyles as os } from "../styles/otc";
-import { sharedStyles as ss } from "../styles/shared";
+import { chatStyles as cs } from "../../src/styles/chat";
+import { navStyles as ns } from "../../src/styles/nav";
+import { otcStyles as os } from "../../src/styles/otc";
+import { sharedStyles as ss } from "../../src/styles/shared";
 
 export function AppScreen({ onBack }: { onBack: () => void }) {
   const [activeNavTab, setActiveNavTab] = useState("Chat");

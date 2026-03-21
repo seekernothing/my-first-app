@@ -1,5 +1,5 @@
 import { Platform, StyleSheet } from "react-native";
-import { C } from "../constants/colors";
+import { C } from "../../src/constants/colors";
 
 export const uploadStyles = StyleSheet.create({
   upWrap: { flex: 1, backgroundColor: C.bg },
