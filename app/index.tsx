@@ -34,6 +34,7 @@ SplashScreen.preventAutoHideAsync();
 
 export default function App() {
   const [screen, setScreen] = useState<"upload" | "app">("upload");
+  const [prescriptionData, setPrescriptionData] = useState<any>(null);
 
   const [fontsLoaded] = useFonts({
     Fraunces_300Light,
@@ -57,8 +58,11 @@ export default function App() {
   if (!fontsLoaded)
     return <View style={{ flex: 1, backgroundColor: "#F3F1EC" }} />;
 
-  const handleUpload = (state: IslandStateType) => {
-    if (state === "app") setScreen("app");
+  const handleUpload = (state: IslandStateType, data?: any) => {
+    if (state === "app") {
+      if (data) setPrescriptionData(data);
+      setScreen("app");
+    }
   };
 
   return (
@@ -69,7 +73,9 @@ export default function App() {
         <AppScreen
           onBack={() => {
             setScreen("upload");
+            setPrescriptionData(null);
           }}
+          prescriptionData={prescriptionData}
         />
       )}
     </View>

@@ -1,8 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
   Text,
   TextInput,
@@ -14,7 +13,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { C } from "../../src/constants/colors";
 import { Message } from "../../src/types";
 import { now12 } from "../../src/utils/time";
-import { CHIP_ANSWERS, SW } from "../../src/utils/data";
+import { SW } from "../../src/utils/data";
+import { API_URL } from "../../src/config";
 
 import { Bubble } from "../../src/components/Bubble";
 import { TypingDots } from "../../src/components/TypingDots";
@@ -27,55 +27,136 @@ import { navStyles as ns } from "../../src/styles/nav";
 import { otcStyles as os } from "../../src/styles/otc";
 import { sharedStyles as ss } from "../../src/styles/shared";
 
-export function AppScreen({ onBack }: { onBack: () => void }) {
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+type Medicine = {
+  name: string;
+  dosage: string;
+  frequency: string;
+  duration: string;
+  type: string;
+  purpose: string;
+};
+
+type OtcLink = {
+  name: string;
+  generic: string;
+  price: string;
+  dosage: string;
+  form: string;
+  url: string;
+};
+
+type PrescriptionData = {
+  prescriptionId: string;
+  analysis: {
+    doctor: { name: string; hospital: string };
+    patient: { name: string; age: string; gender: string; bloodGroup: string };
+    date: string;
+    medicines: Medicine[];
+    doctorNotes: string;
+    summary: string;
+  };
+  otcLinks: OtcLink[];
+  initialMessage: string;
+  fileName: string;
+};
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function getInitials(name: string): string {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((n) => n[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+function formToIcon(form: string): string {
+  const f = (form || "").toLowerCase();
+  if (f.includes("syrup") || f.includes("liquid") || f.includes("solution"))
+    return "🧴";
+  if (f.includes("injection") || f.includes("vial")) return "💉";
+  if (f.includes("drop")) return "💧";
+  if (f.includes("cream") || f.includes("gel") || f.includes("ointment"))
+    return "🧴";
+  if (f.includes("inhaler") || f.includes("spray")) return "💨";
+  return "💊";
+}
+
+function medDose(med: Medicine): string {
+  return [med.dosage, med.frequency, med.duration].filter(Boolean).join(" · ");
+}
+
+// ─── Component ────────────────────────────────────────────────────────────────
+
+export function AppScreen({
+  onBack,
+  prescriptionData,
+}: {
+  onBack: () => void;
+  prescriptionData: PrescriptionData | null;
+}) {
   const [activeNavTab, setActiveNavTab] = useState("Chat");
-  const [msgs, setMsgs] = useState<Message[]>([
-    {
-      id: 1,
-      role: "ai",
-      time: "10:32 AM",
-      text: "I've read your prescription from Dr. Priya Mehta at Apollo Hospitals, Pune. I found 5 medications — 2 are prescription-only, and 3 you can buy over the counter. What would you like to know?",
-      ref: "prescription_march_2026.pdf",
-    },
-    {
-      id: 2,
-      role: "u",
-      time: "10:34 AM",
-      text: "What is the dosage for Amoxicillin and when should I take it?",
-    },
-    {
-      id: 3,
-      role: "ai",
-      time: "10:34 AM",
-      text: "Your prescription specifies Amoxicillin 500mg, three times daily — ideally every 8 hours. Something like 8 AM, 2 PM, 10 PM works well.\n\nTake it with food to reduce stomach discomfort, and complete the full 7-day course even if you feel better earlier.",
-      ref: "prescription_march_2026.pdf · page 1",
-    },
-    {
-      id: 4,
-      role: "u",
-      time: "10:36 AM",
-      text: "Any drug interactions I should know about?",
-    },
-    {
-      id: 5,
-      role: "ai",
-      time: "10:36 AM",
-      text: "Most combinations are fine, but there's one worth noting:\n\nAzithromycin + Cetirizine can mildly affect cardiac conduction (QT interval). The risk is low for healthy adults, but contact Dr. Mehta if you notice palpitations.\n\nEverything else — Amoxicillin, Paracetamol, Vitamin D3 — has no meaningful interaction.",
-    },
-  ]);
+  const [msgs, setMsgs] = useState<Message[]>(() => {
+    if (prescriptionData?.initialMessage) {
+      return [
+        {
+          id: 1,
+          role: "ai",
+          time: now12(),
+          text: prescriptionData.initialMessage,
+          ref: prescriptionData.fileName,
+        },
+      ];
+    }
+    return [];
+  });
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
   const [otcOpen, setOtcOpen] = useState(false);
+
   const scrollRef = useRef<ScrollView>(null);
   const otcSlide = useRef(new Animated.Value(SW)).current;
 
-  const chips = [
-    "When should I take Cetirizine?",
-    "Azithromycin with food?",
-    "Side effects of Amoxicillin?",
-    "Can I drink alcohol?",
-  ];
+  // Derived data
+  const analysis = prescriptionData?.analysis;
+  const otcLinks = prescriptionData?.otcLinks ?? [];
+  const fileName = prescriptionData?.fileName ?? "document.pdf";
+  const prescriptionId = prescriptionData?.prescriptionId;
 
+  const rxMeds = useMemo(
+    () => (analysis?.medicines ?? []).filter((m) => m.type === "Rx"),
+    [analysis]
+  );
+  const otcMeds = useMemo(
+    () => (analysis?.medicines ?? []).filter((m) => m.type === "OTC"),
+    [analysis]
+  );
+  const otherMeds = useMemo(
+    () =>
+      (analysis?.medicines ?? []).filter(
+        (m) => m.type !== "Rx" && m.type !== "OTC"
+      ),
+    [analysis]
+  );
+
+  // Contextual chip suggestions based on actual medicines
+  const chips = useMemo(() => {
+    const meds = analysis?.medicines ?? [];
+    if (meds.length === 0) {
+      return [
+        "What does this document say?",
+        "Are there any side effects?",
+        "When should I take my medicines?",
+      ];
+    }
+    const topMeds = meds.slice(0, 2).map((m) => `What is ${m.name} for?`);
+    return [...topMeds, "Any drug interactions?", "Can I drink alcohol?"];
+  }, [analysis]);
+
+  // OTC panel animation
   const openOtc = () => {
     setOtcOpen(true);
     Animated.spring(otcSlide, {
@@ -95,8 +176,9 @@ export function AppScreen({ onBack }: { onBack: () => void }) {
     setTimeout(() => setOtcOpen(false), 350);
   };
 
+  // Chat: call backend for real AI response (with 60s timeout)
   const sendMsg = useCallback(
-    (text?: string) => {
+    async (text?: string) => {
       const t = (text || input).trim();
       if (!t || typing) return;
       setInput("");
@@ -105,21 +187,55 @@ export function AppScreen({ onBack }: { onBack: () => void }) {
         { id: Date.now(), role: "u", time: now12(), text: t },
       ]);
       setTyping(true);
-      setTimeout(
-        () => {
-          setTyping(false);
-          const reply =
-            CHIP_ANSWERS[t] ||
-            "I found references in your prescription. Could you be more specific about which medicine or symptom you mean?";
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 60_000);
+
+      try {
+        const response = await fetch(`${API_URL}/api/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prescriptionId, message: t }),
+          signal: controller.signal,
+        });
+        clearTimeout(timeoutId);
+        const data = await response.json();
+        setTyping(false);
+        if (data.success) {
           setMsgs((m) => [
             ...m,
-            { id: Date.now() + 1, role: "ai", time: now12(), text: reply },
+            {
+              id: Date.now() + 1,
+              role: "ai",
+              time: data.time || now12(),
+              text: data.reply,
+            },
           ]);
-        },
-        1400 + Math.random() * 800,
-      );
+        } else {
+          setMsgs((m) => [
+            ...m,
+            {
+              id: Date.now() + 1,
+              role: "ai",
+              time: now12(),
+              text: `Error: ${data.error || "Something went wrong. Please try again."}`,
+            },
+          ]);
+        }
+      } catch (err: any) {
+        clearTimeout(timeoutId);
+        setTyping(false);
+        const msg =
+          err?.name === "AbortError"
+            ? "Request timed out (60s). Gemini may be slow — try again."
+            : "Could not reach the server. Check your connection and ensure the backend is running.";
+        setMsgs((m) => [
+          ...m,
+          { id: Date.now() + 1, role: "ai", time: now12(), text: msg },
+        ]);
+      }
     },
-    [input, typing],
+    [input, typing, prescriptionId]
   );
 
   useEffect(() => {
@@ -127,149 +243,10 @@ export function AppScreen({ onBack }: { onBack: () => void }) {
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
   }, [msgs, typing]);
 
-  const renderMeds = () => (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: C.surf }}
-      showsVerticalScrollIndicator={false}
-    >
-      <View style={ss.rxcard}>
-        <View style={ss.rxcardTop}>
-          <View style={ss.rxthumb}>
-            <Text style={{ fontSize: 18 }}>📄</Text>
-            <View style={ss.rxthumbBadge}>
-              <Text style={ss.rxthumbBadgeTxt}>Rx</Text>
-            </View>
-          </View>
-          <View style={ss.rxmeta}>
-            <Text style={ss.rxname}>prescription_march_2026.pdf</Text>
-            <Text style={ss.rxsub}>Mar 15, 2026 · 2 pages · 1.2 MB</Text>
-          </View>
-          <View style={ss.rxbadge}>
-            <Text style={ss.rxbadgeTxt}>✓ Verified</Text>
-          </View>
-        </View>
-        <View style={ss.rxgrid}>
-          {([
-            ["Doctor", "Dr. P. Mehta"],
-            ["Hospital", "Apollo, Pune"],
-            ["Date", "15 Mar 2026"],
-            ["Medicines", "5 detected"],
-          ] as [string, string][]).map(([label, val]) => (
-            <View key={label} style={ss.rxcell}>
-              <Text style={ss.rxcellLabel}>{label}</Text>
-              <Text style={ss.rxcellVal}>{val}</Text>
-            </View>
-          ))}
-        </View>
-      </View>
-
-      <View style={ss.pat}>
-        <View style={ss.patAv}>
-          <Text style={ss.patAvTxt}>RS</Text>
-        </View>
-        <View>
-          <Text style={ss.patName}>Rahul Sharma</Text>
-          <Text style={ss.patSub}>34 y · Male · A+</Text>
-        </View>
-      </View>
-
-      <View style={ss.acs}>
-        <Accordion
-          emoji="💊"
-          title="Prescription only"
-          badge="2"
-          badgeStyle={accordionStyles.achNRx}
-          defaultOpen
-        >
-          <MedItem
-            name="Amoxicillin"
-            dose="500mg · 3× daily · 7 days"
-            type="Rx"
-          />
-          <MedItem
-            name="Azithromycin"
-            dose="250mg · 1× daily · 5 days"
-            type="Rx"
-          />
-        </Accordion>
-        <Accordion
-          emoji="🛒"
-          title="Over-the-counter"
-          badge="3"
-          badgeStyle={accordionStyles.achNOtc}
-          defaultOpen
-        >
-          <MedItem name="Paracetamol" dose="650mg · As needed" type="OTC" />
-          <MedItem name="Cetirizine" dose="10mg · 1× nightly" type="OTC" />
-          <MedItem
-            name="Vitamin D3"
-            dose="60,000 IU · Once weekly"
-            type="OTC"
-          />
-        </Accordion>
-        <Accordion emoji="📋" title="Doctor's notes">
-          <View style={ss.docnote}>
-            <Text style={ss.docnoteTxt}>
-              "Avoid cold foods. Complete the antibiotic course fully. Follow up
-              in 7 days if symptoms persist. Strictly no alcohol during
-              medication."
-            </Text>
-          </View>
-        </Accordion>
-      </View>
-    </ScrollView>
-  );
-
-  const renderOtcList = () => (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: C.bg }}
-      contentContainerStyle={{ padding: 12, gap: 10 }}
-      showsVerticalScrollIndicator={false}
-    >
-      <Text style={os.otcTitleInline}>Order online</Text>
-      <Text style={os.otcSubInline}>
-        Available without prescription · via PharmEasy
-      </Text>
-      <OtcCard
-        icon="💊"
-        name="Crocin 650"
-        generic="Paracetamol 650mg · strip of 15"
-        price="₹ 24"
-        dosage="As needed"
-        form="Tablet"
-        url="https://pharmeasy.in/search/all?name=paracetamol+650"
-      />
-      <OtcCard
-        icon="❤️"
-        name="Cetirizine 10"
-        generic="Cetirizine HCl 10mg · strip of 10"
-        price="₹ 18"
-        dosage="1× nightly"
-        form="Tablet"
-        url="https://pharmeasy.in/search/all?name=cetirizine+10mg"
-      />
-      <OtcCard
-        icon="☀️"
-        name="D-Rise 60K"
-        generic="Vitamin D3 60,000 IU · 4 capsules"
-        price="₹ 85"
-        dosage="1× weekly"
-        form="Capsule"
-        url="https://pharmeasy.in/search/all?name=vitamin+d3+60000iu"
-      />
-      <View style={ss.disc}>
-        <Text style={ss.discTxt}>
-          ℹ️ Prices are indicative and may vary. Not a substitute for medical
-          advice. Verify with your pharmacist.
-        </Text>
-      </View>
-    </ScrollView>
-  );
+  // ── Render: Chat tab ─────────────────────────────────────────────────────────
 
   const renderChat = () => (
     <View style={{ flex: 1 }}>
-
-
       <ScrollView
         ref={scrollRef}
         style={{ flex: 1, backgroundColor: C.surf }}
@@ -306,6 +283,7 @@ export function AppScreen({ onBack }: { onBack: () => void }) {
             </TouchableOpacity>
           ))}
         </ScrollView>
+
         <View style={cs.inRing}>
           <View style={cs.inRow}>
             <TextInput
@@ -336,7 +314,9 @@ export function AppScreen({ onBack }: { onBack: () => void }) {
           </View>
           <View style={cs.inFoot}>
             <View style={cs.rag}>
-              <Text style={cs.ragTxt}>RAG · prescription_march_2026.pdf</Text>
+              <Text style={cs.ragTxt} numberOfLines={1}>
+                RAG · {fileName}
+              </Text>
             </View>
             <Text style={cs.inFootRight}>Not medical advice</Text>
           </View>
@@ -345,12 +325,214 @@ export function AppScreen({ onBack }: { onBack: () => void }) {
     </View>
   );
 
+  // ── Render: Meds tab ─────────────────────────────────────────────────────────
+
+  const renderMeds = () => {
+    const doctor = analysis?.doctor;
+    const patient = analysis?.patient;
+    const totalMeds = (analysis?.medicines ?? []).length;
+    const initials = patient?.name ? getInitials(patient.name) : "?";
+    const patientSub = [
+      patient?.age ? `${patient.age} y` : null,
+      patient?.gender,
+      patient?.bloodGroup,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
+    return (
+      <ScrollView
+        style={{ flex: 1, backgroundColor: C.surf }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* File card */}
+        <View style={ss.rxcard}>
+          <View style={ss.rxcardTop}>
+            <View style={ss.rxthumb}>
+              <Text style={{ fontSize: 18 }}>📄</Text>
+              <View style={ss.rxthumbBadge}>
+                <Text style={ss.rxthumbBadgeTxt}>Rx</Text>
+              </View>
+            </View>
+            <View style={ss.rxmeta}>
+              <Text style={ss.rxname} numberOfLines={1}>
+                {fileName}
+              </Text>
+              <Text style={ss.rxsub}>{analysis?.date || "N/A"}</Text>
+            </View>
+            <View style={ss.rxbadge}>
+              <Text style={ss.rxbadgeTxt}>✓ Verified</Text>
+            </View>
+          </View>
+          <View style={ss.rxgrid}>
+            {(
+              [
+                ["Doctor", doctor?.name || "N/A"],
+                ["Hospital", doctor?.hospital || "N/A"],
+                ["Date", analysis?.date || "N/A"],
+                ["Medicines", `${totalMeds} detected`],
+              ] as [string, string][]
+            ).map(([label, val]) => (
+              <View key={label} style={ss.rxcell}>
+                <Text style={ss.rxcellLabel}>{label}</Text>
+                <Text style={ss.rxcellVal}>{val}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        {/* Patient card */}
+        {patient && (
+          <View style={ss.pat}>
+            <View style={ss.patAv}>
+              <Text style={ss.patAvTxt}>{initials}</Text>
+            </View>
+            <View>
+              <Text style={ss.patName}>{patient.name || "Unknown Patient"}</Text>
+              <Text style={ss.patSub}>{patientSub || "N/A"}</Text>
+            </View>
+          </View>
+        )}
+
+        {/* Medicine accordions */}
+        <View style={ss.acs}>
+          {rxMeds.length > 0 && (
+            <Accordion
+              emoji="💊"
+              title="Prescription only"
+              badge={String(rxMeds.length)}
+              badgeStyle={accordionStyles.achNRx}
+              defaultOpen
+            >
+              {rxMeds.map((med, i) => (
+                <MedItem
+                  key={i}
+                  name={med.name}
+                  dose={medDose(med)}
+                  type="Rx"
+                />
+              ))}
+            </Accordion>
+          )}
+
+          {otcMeds.length > 0 && (
+            <Accordion
+              emoji="🛒"
+              title="Over-the-counter"
+              badge={String(otcMeds.length)}
+              badgeStyle={accordionStyles.achNOtc}
+              defaultOpen
+            >
+              {otcMeds.map((med, i) => (
+                <MedItem
+                  key={i}
+                  name={med.name}
+                  dose={medDose(med)}
+                  type="OTC"
+                />
+              ))}
+            </Accordion>
+          )}
+
+          {otherMeds.length > 0 && (
+            <Accordion
+              emoji="🔬"
+              title="Findings & Others"
+              badge={String(otherMeds.length)}
+              defaultOpen
+            >
+              {otherMeds.map((med, i) => (
+                <MedItem
+                  key={i}
+                  name={med.name}
+                  dose={med.purpose || med.dosage || ""}
+                  type="OTC"
+                />
+              ))}
+            </Accordion>
+          )}
+
+          <Accordion emoji="📋" title="Doctor's notes">
+            <View style={ss.docnote}>
+              <Text style={ss.docnoteTxt}>
+                {analysis?.doctorNotes || "No additional notes."}
+              </Text>
+            </View>
+          </Accordion>
+        </View>
+      </ScrollView>
+    );
+  };
+
+  // ── Render: OTC tab ──────────────────────────────────────────────────────────
+
+  const renderOtcList = () => (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: C.bg }}
+      contentContainerStyle={{ padding: 12, gap: 10 }}
+      showsVerticalScrollIndicator={false}
+    >
+      <Text style={os.otcTitleInline}>Order online</Text>
+      <Text style={os.otcSubInline}>
+        Available without prescription · via PharmEasy
+      </Text>
+
+      {otcLinks.length > 0 ? (
+        otcLinks.map((item, i) => (
+          <OtcCard
+            key={i}
+            icon={formToIcon(item.form)}
+            name={item.name}
+            generic={item.generic}
+            price={item.price}
+            dosage={item.dosage}
+            form={item.form}
+            url={item.url}
+          />
+        ))
+      ) : (
+        <View
+          style={{ padding: 32, alignItems: "center", gap: 8 }}
+        >
+          <Text style={{ fontSize: 36 }}>💊</Text>
+          <Text
+            style={{
+              fontFamily: "DMSans_500Medium",
+              color: C.t1,
+              fontSize: 16,
+              textAlign: "center",
+            }}
+          >
+            No OTC medicines found
+          </Text>
+          <Text
+            style={{
+              fontFamily: "DMSans_400Regular",
+              color: C.t2,
+              fontSize: 13,
+              textAlign: "center",
+            }}
+          >
+            All medicines in this document require a doctor's prescription.
+          </Text>
+        </View>
+      )}
+
+      <View style={ss.disc}>
+        <Text style={ss.discTxt}>
+          ℹ️ Prices are indicative and may vary. Not a substitute for medical
+          advice. Verify with your pharmacist.
+        </Text>
+      </View>
+    </ScrollView>
+  );
+
+  // ── Main render ──────────────────────────────────────────────────────────────
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior="padding"
-      >
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+        {/* Top nav */}
         <View style={ns.nav}>
           <TouchableOpacity onPress={onBack} style={ns.navHomeBtn}>
             <Text style={ns.navHomeTxt}>⌂ Home</Text>
@@ -360,7 +542,7 @@ export function AppScreen({ onBack }: { onBack: () => void }) {
           </Text>
           <View style={ns.navSep} />
           <Text style={ns.navCrumb} numberOfLines={1}>
-            prescription_march_2026.pdf
+            {fileName}
           </Text>
           <TouchableOpacity
             style={ns.navOtcBtn}
@@ -371,6 +553,7 @@ export function AppScreen({ onBack }: { onBack: () => void }) {
           </TouchableOpacity>
         </View>
 
+        {/* Tab bar */}
         <View style={ss.tabBar}>
           {["Chat", "Meds", "OTC"].map((tab) => (
             <TouchableOpacity
@@ -388,6 +571,7 @@ export function AppScreen({ onBack }: { onBack: () => void }) {
           ))}
         </View>
 
+        {/* Tab content */}
         <View style={{ flex: 1 }}>
           {activeNavTab === "Chat" && renderChat()}
           {activeNavTab === "Meds" && renderMeds()}
@@ -395,6 +579,7 @@ export function AppScreen({ onBack }: { onBack: () => void }) {
         </View>
       </KeyboardAvoidingView>
 
+      {/* OTC slide-in panel */}
       {otcOpen && (
         <Animated.View
           style={[os.otcPanel, { transform: [{ translateX: otcSlide }] }]}
@@ -404,7 +589,7 @@ export function AppScreen({ onBack }: { onBack: () => void }) {
               <View style={os.otchTop}>
                 <Text style={os.otcTitle}>Order online</Text>
                 <View style={os.otcBadge}>
-                  <Text style={os.otcBadgeTxt}>3 OTC</Text>
+                  <Text style={os.otcBadgeTxt}>{otcLinks.length} OTC</Text>
                 </View>
                 <TouchableOpacity style={os.otcClose} onPress={closeOtc}>
                   <Text style={os.otcCloseTxt}>✕</Text>
@@ -419,33 +604,32 @@ export function AppScreen({ onBack }: { onBack: () => void }) {
               contentContainerStyle={{ padding: 12, gap: 10 }}
               showsVerticalScrollIndicator={false}
             >
-              <OtcCard
-                icon="💊"
-                name="Crocin 650"
-                generic="Paracetamol 650mg · strip of 15"
-                price="₹ 24"
-                dosage="As needed"
-                form="Tablet"
-                url="https://pharmeasy.in/search/all?name=paracetamol+650"
-              />
-              <OtcCard
-                icon="❤️"
-                name="Cetirizine 10"
-                generic="Cetirizine HCl 10mg · strip of 10"
-                price="₹ 18"
-                dosage="1× nightly"
-                form="Tablet"
-                url="https://pharmeasy.in/search/all?name=cetirizine+10mg"
-              />
-              <OtcCard
-                icon="☀️"
-                name="D-Rise 60K"
-                generic="Vitamin D3 60,000 IU · 4 capsules"
-                price="₹ 85"
-                dosage="1× weekly"
-                form="Capsule"
-                url="https://pharmeasy.in/search/all?name=vitamin+d3+60000iu"
-              />
+              {otcLinks.length > 0 ? (
+                otcLinks.map((item, i) => (
+                  <OtcCard
+                    key={i}
+                    icon={formToIcon(item.form)}
+                    name={item.name}
+                    generic={item.generic}
+                    price={item.price}
+                    dosage={item.dosage}
+                    form={item.form}
+                    url={item.url}
+                  />
+                ))
+              ) : (
+                <View style={{ padding: 24, alignItems: "center" }}>
+                  <Text
+                    style={{
+                      fontFamily: "DMSans_400Regular",
+                      color: C.t2,
+                      textAlign: "center",
+                    }}
+                  >
+                    No OTC medicines found in this prescription.
+                  </Text>
+                </View>
+              )}
               <View style={ss.disc}>
                 <Text style={ss.discTxt}>
                   ℹ️ Prices are indicative. Not a substitute for medical advice.
